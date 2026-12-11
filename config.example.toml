@@ -7,72 +7,43 @@ mesi_avanti = 18                               # quanto avanti guardare nel cale
 cartella_feed = "docs"                         # cartella pubblicata da GitHub Pages
 file_stato = "stato/stato.json"                # memoria tra un'esecuzione e l'altra
 credenziali_google = "service_account.json"    # ignorato se c'è GOOGLE_SERVICE_ACCOUNT_JSON
-# Calendario dove finiscono le richieste rifiutate e le prenotazioni annullate dal cruscotto.
-# Toglierle dal calendario dell'alloggio serve al sito alpesdoc.com, che conta come occupato
-# qualunque evento lì. Vuoto = restano nell'alloggio (il sito non libera le date).
+# Calendario Google dove finiscono le prenotazioni rifiutate o annullate dal cruscotto (restano come
+# storico e non chiudono più le date). Vuoto = restano nel calendario dell'alloggio come eventi "liberi".
 calendario_archivio = ""
+# Calendario Google delle prenotazioni DA CONFERMARE inserite dal cruscotto: stanno qui, con l'alloggio
+# segnato, così le date restano libere (anche su Airbnb) finché non le confermi.
+# Vuoto = restano nel calendario dell'alloggio, comunque senza chiudere le date.
+calendario_richieste = ""
 
 # Opzionale: riepilogo su Telegram (in alternativa usa i secret TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)
 [telegram]
 bot_token = ""
 chat_id = ""
 
-# Collegamento automatico con YesAlps (protocollo AlpineBits).
-# Finché attivo = false ricevi su Telegram le date da chiudere/riaprire a mano.
-# I dati li fornisce YesAlps (serve l'Abbonamento Premium).
-[yesalps]
-attivo = false
-url = ""                 # indirizzo AlpineBits del server YesAlps
-hotel_code = ""          # codice della struttura su YesAlps
-versione = "2022-10"     # versione AlpineBits concordata con YesAlps ("2018-10" se più vecchia)
-utente = ""              # meglio come secret YESALPS_USER
-password = ""            # meglio come secret YESALPS_PASSWORD
-client_id = "alpesdoc-sync"
-# Scarica da YesAlps richieste e prenotazioni (AlpineBits GuestRequests) e le mette "da confermare".
-# Da attivare solo se YesAlps conferma che il suo server lo supporta.
-importa_prenotazioni = false
-# Calendario Google delle richieste DA CONFERMARE (sito, agriturismo.it, YesAlps, inserite da te):
-# stanno qui, con l'alloggio segnato, così le date restano libere ovunque (anche sul sito) finché
-# non le confermi dal cruscotto. Qui arrivano anche le richieste YesAlps senza alloggio.
-# Vuoto = le richieste restano nel calendario dell'alloggio e il sito le vede come occupate.
-calendario_richieste = ""
-
 # Cruscotto (cruscotto.py)
 [cruscotto]
 # Facoltativo: dopo una conferma lancia subito la sincronizzazione invece di aspettare i 20 minuti.
 # Serve anche il secret GITHUB_TOKEN_SYNC (token GitHub con permesso "Actions: read and write").
-github_repo = ""                 # es. "ed-alpesdoc/sync-calendari"
+github_repo = ""                 # es. "morinesioalpesdoc2006-coder/cruscotto-port-grimaud"
 branch = "main"
-# Link mostrati come promemoria quando una prenotazione arriva da un portale
-link_agriturismo_it = ""         # pagina dell'area riservata di agriturismo.it
-link_yesalps = ""                # pagina di accesso a YesAlps
+# Link mostrato come promemoria sulle prenotazioni Airbnb (es. la pagina "Prenotazioni" di Airbnb per host)
+link_airbnb = ""
 # Pulsante "Scrivi" agli ospiti: "outlook" = Outlook sul web (Microsoft 365), l'email parte dalla
 # casella con cui sei entrato; "mailto" = programma di posta del dispositivo.
-email_programma = "outlook"
+email_programma = "mailto"
 email_mittente = ""              # casella da cui scrivi agli ospiti, mostrata come promemoria sul pulsante
 
-# Un blocco [[alloggi]] per ogni camera/appartamento con un calendario separato sui portali.
+# Un blocco [[alloggi]] per ogni appartamento con un calendario separato (a Port Grimaud: uno solo).
 [[alloggi]]
-nome = "Camera 1"
+nome = "Appartamento Port Grimaud"
 # Impostazioni del calendario Google > "Integra calendario" > ID calendario
 google_calendar_id = "xxxxxxxxxxxxxxxx@group.calendar.google.com"
-# agriturismo.it > area riservata > Calendario > Esporta (lascia "" per non importare)
-agriturismo_it_export_url = ""
-# Nome del feed pubblicato: usa una parte casuale, così l'indirizzo non è indovinabile
-feed_file = "camera-1-k7p2x9qa.ics"
-# YesAlps
-yesalps = true
-yesalps_codice_categoria = ""   # codice tipologia alloggio su YesAlps (InvTypeCode), es. "DOPPIA"
-yesalps_codice_camera = ""      # solo se YesAlps gestisce le singole camere (InvCode); altrimenti vuoto
-
-# [[alloggi]]
-# nome = "Camera 2"
-# google_calendar_id = "yyyyyyyyyyyyyyyy@group.calendar.google.com"
-# agriturismo_it_export_url = ""
-# feed_file = "camera-2-m3v8r1tz.ics"
-# yesalps = true
-# yesalps_codice_categoria = ""
-# yesalps_codice_camera = ""
+# Airbnb > Calendario dell'annuncio > Disponibilità > Sincronizza calendari > Esporta calendario.
+# Lascia "" finché l'annuncio non c'è: il cruscotto funziona lo stesso con le prenotazioni inserite a mano.
+airbnb_ical_url = ""
+# Nome del feed pubblicato (da dare ad Airbnb con "Importa calendario"): usa una parte casuale,
+# così l'indirizzo non è indovinabile
+feed_file = "appartamento-k7p2x9qa.ics"
 
 [dati]
 # File JSON su Google Drive con i dati del cruscotto (oggi le iscrizioni dei telefoni alle notifiche),

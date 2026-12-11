@@ -14,10 +14,9 @@ def b64(dati: bytes) -> str:
     return base64.urlsafe_b64encode(dati).rstrip(b"=").decode()
 
 
-def voce(id_evento="e1", origine="sito", stato="in_attesa", res="", alloggio="Appartamento Panorama",
+def voce(id_evento="e1", origine="sito", stato="in_attesa", alloggio="Appartamento Panorama",
          inizio=dt.date(2026, 12, 12), fine=dt.date(2026, 12, 14), ospite="Giulia Ferrero"):
-    privato = {"sync_res": res} if res else {}
-    evento = {"id": id_evento, "extendedProperties": {"private": privato}}
+    evento = {"id": id_evento, "extendedProperties": {"private": {}}}
     return Voce(alloggio=alloggio, calendario="cal", evento=evento, inizio=inizio, fine=fine, stato=stato,
                 origine=origine, titolo="", ospite=ospite)
 
@@ -59,44 +58,35 @@ class TestIscrizioni(unittest.TestCase):
 class TestNovita(unittest.TestCase):
     def test_prima_volta_nessuna_notifica(self):
         stato = {}
-        self.assertEqual(n.trova_novita([voce("e1"), voce("e2")], [], stato), [])
+        self.assertEqual(n.trova_novita([voce("e1"), voce("e2")], stato), [])
         self.assertEqual(stato["_notifiche"]["viste"], ["ev:e1", "ev:e2"])
 
     def test_segnala_solo_le_nuove_e_una_volta(self):
         stato = {"_notifiche": {"viste": ["ev:e1"], "salutati": []}}
-        nuove = n.trova_novita([voce("e1"), voce("e2")], [], stato)
+        nuove = n.trova_novita([voce("e1"), voce("e2")], stato)
         self.assertEqual([x.chiave for x in nuove], ["ev:e2"])
         self.assertEqual(nuove[0].titolo, "Nuova richiesta da confermare")
         self.assertEqual(nuove[0].testo, "Giulia Ferrero · Panorama · sab 12 → lun 14 dic · 2 notti dal sito")
-        self.assertEqual(n.trova_novita([voce("e1"), voce("e2")], [], stato), [])
+        self.assertEqual(n.trova_novita([voce("e1"), voce("e2")], stato), [])
 
     def test_ignora_quelle_inserite_da_ed_e_le_rifiutate(self):
         stato = {"_notifiche": {"viste": [], "salutati": []}}
         voci = [voce("a", origine="cruscotto"), voce("b", origine="google"), voce("c", stato="rifiutata")]
-        self.assertEqual(n.trova_novita(voci, [], stato), [])
-
-    def test_richiesta_yesalps_assegnata_non_e_nuova(self):
-        stato = {"_notifiche": {"viste": [], "salutati": []}}
-        richiesta = voce("r1", origine="yesalps", res="6522746", alloggio="Richiesta YesAlps")
-        nuove = n.trova_novita([], [richiesta], stato)
-        self.assertEqual([x.titolo for x in nuove], ["Nuova richiesta da YesAlps"])
-        # Ed la assegna: nasce un evento nell'alloggio con lo stesso numero di prenotazione
-        assegnata = voce("nuovo-id", origine="yesalps", res="6522746")
-        self.assertEqual(n.trova_novita([assegnata], [], stato), [])
+        self.assertEqual(n.trova_novita(voci, stato), [])
 
     def test_prenotazione_confermata_da_portale(self):
         stato = {"_notifiche": {"viste": [], "salutati": []}}
-        nuove = n.trova_novita([voce("p", origine="agriturismo.it", stato="confermata",
-                                     inizio=dt.date(2027, 1, 30), fine=dt.date(2027, 2, 1))], [], stato)
+        nuove = n.trova_novita([voce("p", origine="airbnb", stato="confermata", ospite="",
+                                     inizio=dt.date(2027, 1, 30), fine=dt.date(2027, 2, 1))], stato)
         self.assertEqual(nuove[0].titolo, "Nuova prenotazione")
         self.assertIn("sab 30 gen → lun 1 feb", nuove[0].testo)
-        self.assertTrue(nuove[0].testo.endswith("da agriturismo.it"))
+        self.assertEqual(nuove[0].testo, "Ospite · Panorama · sab 30 gen → lun 1 feb · 2 notti da Airbnb")
 
     def test_lettura_incompleta_non_dimentica(self):
         stato = {"_notifiche": {"viste": ["ev:vecchia"], "salutati": []}}
-        n.trova_novita([voce("e1")], [], stato, completo=False)
+        n.trova_novita([voce("e1")], stato, completo=False)
         self.assertIn("ev:vecchia", stato["_notifiche"]["viste"])
-        n.trova_novita([voce("e1")], [], stato, completo=True)
+        n.trova_novita([voce("e1")], stato, completo=True)
         self.assertEqual(stato["_notifiche"]["viste"], ["ev:e1"])
 
     def test_riassunto_quando_sono_tante(self):
@@ -119,20 +109,18 @@ class TestScadute(unittest.TestCase):
     def test_promemoria_una_volta_sola(self):
         stato = {}
         voci = [self.in_attesa("vecchia", 9), self.in_attesa("nuova", 2), self.in_attesa("conf", 30, stato="confermata")]
-        richiesta = self.in_attesa("r1", 8, origine="yesalps", res="6518772")
-        (prima, seconda) = n.trova_scadute(voci, [richiesta], stato, self.ADESSO)
+        (prima,) = n.trova_scadute(voci, stato, self.ADESSO)
         self.assertEqual((prima.chiave, prima.titolo), ("ev:vecchia", "Richiesta in attesa da 9 giorni"))
         self.assertEqual(prima.testo, "Giulia Ferrero · Panorama · sab 12 → lun 14 dic. Confermala o rifiutala.")
-        self.assertIn("alloggio da scegliere", seconda.testo)
-        self.assertEqual(n.trova_scadute(voci, [richiesta], stato, self.ADESSO), [])      # già avvisato
+        self.assertEqual(n.trova_scadute(voci, stato, self.ADESSO), [])      # già avvisato
         # gestita (sparisce dall'elenco): dimenticata
-        n.trova_scadute(voci[1:], [], stato, self.ADESSO)
+        n.trova_scadute(voci[1:], stato, self.ADESSO)
         self.assertEqual(stato["_notifiche"]["scadute"], [])
 
     def test_soggiorno_passato_o_senza_data_niente_promemoria(self):
         passata = self.in_attesa("p", 20, inizio=dt.date(2026, 11, 20), fine=dt.date(2026, 11, 22))
         senza = voce("s")
-        self.assertEqual(n.trova_scadute([passata, senza], [], {}, self.ADESSO), [])
+        self.assertEqual(n.trova_scadute([passata, senza], {}, self.ADESSO), [])
 
     def test_spostata_tra_le_richieste_resta_la_stessa(self):
         """Quando la sincronizzazione sposta una richiesta del sito nel calendario delle richieste (nuovo id),
@@ -141,7 +129,7 @@ class TestScadute(unittest.TestCase):
         spostata = voce("nuovo-id")
         spostata.evento["extendedProperties"]["private"]["sync_origine_id"] = "booking7e"
         self.assertEqual(n.chiave_voce(spostata), "ev:booking7e")
-        self.assertEqual(n.trova_novita([spostata], [], stato), [])
+        self.assertEqual(n.trova_novita([spostata], stato), [])
 
     def test_promemoria_tanti_in_un_messaggio(self):
         tante = [n.Novita(f"k{i}", "Richiesta in attesa da 8 giorni", f"testo {i}") for i in range(4)]

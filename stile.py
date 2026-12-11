@@ -255,8 +255,7 @@ h1 {{ font-size: 2.3rem !important; }}
   border: 1px solid transparent; }}
 .sc-origine .ico {{ color: inherit; margin: 0; font-size: 1.3rem; vertical-align: 0; flex-shrink: 0; }}
 .sc-origine.o-sito {{ background: var(--marrone); color: var(--crema); }}
-.sc-origine.o-yesalps {{ background: var(--contrassegni); color: var(--bianco); }}
-.sc-origine.o-agri {{ background: var(--sabbia); color: var(--marrone); }}
+.sc-origine.o-airbnb {{ background: var(--sabbia); color: var(--marrone); }}
 .sc-origine.o-mano {{ background: var(--crema); color: var(--terra); border-color: var(--pietra); }}
 .sc-alloggio {{ color: var(--terra); font-size: 1.02rem; margin-top: 0.1rem; }}
 .sc-quando {{ font-size: 1.1rem; font-weight: 600; color: var(--marrone); margin-top: 0.7rem; }}

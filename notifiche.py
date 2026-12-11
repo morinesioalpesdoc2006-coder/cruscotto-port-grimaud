@@ -5,7 +5,7 @@ Come funziona (tutto gratuito, senza app di terzi):
   * docs/app/ (pubblicata da GitHub Pages) è l'app installabile ("Aggiungi alla schermata Home"): mostra il
     cruscotto e chiede il permesso per le notifiche. L'iscrizione del telefono arriva al cruscotto nel
     parametro ?iscrizione=..., e il cruscotto la salva – solo dopo la password – nel file dei dati su
-    Google Drive (lo stesso dei Contrassegni), sotto la chiave "notifiche".
+    Google Drive (archivio.py, `[dati] drive_id`), sotto la chiave "notifiche".
   * La sincronizzazione (sync_calendari.py) cerca le prenotazioni nuove, le confronta con quelle già
     segnalate (stato.json, chiave "_notifiche": solo id, niente nomi) e manda la notifica (Web Push) a
     ogni telefono iscritto. Il servizio di notifiche del telefono (Apple o Google) riceve il testo cifrato:
@@ -31,7 +31,7 @@ CHIAVE_DATI = "notifiche"           # nel file dei dati su Drive
 CHIAVE_STATO = "_notifiche"         # in stato.json
 MAX_ISCRIZIONI = 10
 MAX_SINGOLE = 3                     # oltre, una notifica sola che le riassume
-ORIGINI_DA_SEGNALARE = {"sito", "agriturismo.it", "yesalps"}
+ORIGINI_DA_SEGNALARE = {"sito", "airbnb"}
 
 GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"]
@@ -96,23 +96,17 @@ def periodo_breve(inizio: dt.date, fine: dt.date) -> str:
 
 
 def chiave_voce(voce) -> str:
-    """Identità di una prenotazione. Per YesAlps il numero della prenotazione: così, quando Ed assegna una
-    richiesta a un alloggio, il nuovo evento non risulta una novità. Per le altre l'evento di partenza
-    (`sync_origine_id`): una richiesta spostata tra quelle da confermare, o confermata, resta la stessa."""
+    """Identità di una prenotazione: l'evento di partenza (`sync_origine_id`), così una richiesta spostata tra
+    quelle da confermare, o confermata, resta la stessa."""
     privato = voce.evento.get("extendedProperties", {}).get("private", {})
-    if voce.origine == "yesalps" and privato.get("sync_res"):
-        return f"ya:{privato['sync_res']}"
     return f"ev:{privato.get('sync_origine_id') or voce.evento.get('id', '')}"
 
 
-def descrivi(voce, da_assegnare: bool = False) -> Novita:
+def descrivi(voce) -> Novita:
     notti = f"{voce.notti} nott{'e' if voce.notti == 1 else 'i'}"
     chi = voce.ospite or "Ospite"
-    if da_assegnare:
-        return Novita(chiave_voce(voce), "Nuova richiesta da YesAlps",
-                      f"{chi} · {periodo_breve(voce.inizio, voce.fine)} · {notti}. Scegli l'alloggio.")
     dove = voce.alloggio.replace("Appartamento ", "").replace("Camera ", "")
-    da = {"sito": "dal sito", "agriturismo.it": "da agriturismo.it", "yesalps": "da YesAlps"}.get(voce.origine, "")
+    da = {"sito": "dal sito", "airbnb": "da Airbnb"}.get(voce.origine, "")
     if voce.stato == "in_attesa":
         titolo = "Nuova richiesta da confermare"
     else:
@@ -121,14 +115,13 @@ def descrivi(voce, da_assegnare: bool = False) -> Novita:
                   f"{chi} · {dove} · {periodo_breve(voce.inizio, voce.fine)} · {notti} {da}".strip())
 
 
-def trova_novita(voci: list, richieste: list, stato: dict, completo: bool = True) -> list[Novita]:
+def trova_novita(voci: list, stato: dict, completo: bool = True) -> list[Novita]:
     """Prenotazioni arrivate da fuori (sito, portali) mai segnalate prima.
 
     La prima volta segna tutto come già visto, senza notificare (niente valanga di vecchie richieste).
     `completo` = tutti i calendari letti: solo allora si dimenticano gli id che non ci sono più."""
     candidate = [descrivi(v) for v in voci
                  if v.origine in ORIGINI_DA_SEGNALARE and v.stato != "rifiutata"]
-    candidate += [descrivi(r, da_assegnare=True) for r in richieste]
     chiavi = {n.chiave for n in candidate}
     memoria = stato.get(CHIAVE_STATO)
     if memoria is None:
@@ -144,24 +137,23 @@ def trova_novita(voci: list, richieste: list, stato: dict, completo: bool = True
     return nuove
 
 
-def trova_scadute(voci: list, richieste: list, stato: dict, adesso: dt.datetime,
+def trova_scadute(voci: list, stato: dict, adesso: dt.datetime,
                   giorni: int = 7) -> list[Novita]:
     """Richieste ancora da confermare dopo `giorni` giorni dall'arrivo: un promemoria per ciascuna, una
     volta sola (chiavi in stato["_notifiche"]["scadute"]). Anche la prima volta: sono proprio quelle
     rimaste indietro."""
     memoria = stato.setdefault(CHIAVE_STATO, {"viste": [], "salutati": []})
     gia = set(memoria.get("scadute", []))
-    in_attesa = [(v, False) for v in voci if v.stato == "in_attesa"] + [(r, True) for r in richieste]
-    in_attesa = [(v, assegnare) for v, assegnare in in_attesa if v.fine > adesso.date()]
+    in_attesa = [v for v in voci if v.stato == "in_attesa" and v.fine > adesso.date()]
     scadute, chiavi = [], set()
-    for v, assegnare in in_attesa:
+    for v in in_attesa:
         chiave = chiave_voce(v)
         chiavi.add(chiave)
         ricevuta = getattr(v, "ricevuta", None)
         if not ricevuta or adesso - ricevuta < dt.timedelta(days=giorni) or chiave in gia:
             continue
         gia.add(chiave)
-        dove = "alloggio da scegliere" if assegnare else v.alloggio.replace("Appartamento ", "").replace("Camera ", "")
+        dove = v.alloggio.replace("Appartamento ", "").replace("Camera ", "")
         attesa = (adesso - ricevuta).days
         scadute.append(Novita(chiave, f"Richiesta in attesa da {attesa} giorni",
                               f"{v.ospite or 'Ospite'} · {dove} · {periodo_breve(v.inizio, v.fine)}. "
@@ -228,14 +220,10 @@ def controlla_e_invia(google, config: dict, stato: dict, oggi: dt.date, tz, dry_
     mesi = int(config.get("generale", {}).get("mesi_avanti", 18))
     fino = oggi + dt.timedelta(days=31 * mesi)
     voci, errori = pr.elenca(google, config, oggi, fino, tz)
-    try:
-        richieste = pr.richieste_da_assegnare(google, config, oggi, fino, tz)
-    except Exception:  # noqa: BLE001
-        richieste, errori = [], errori + ["richieste"]
-    novita = trova_novita(voci, richieste, stato, completo=not errori)
+    novita = trova_novita(voci, stato, completo=not errori)
     giorni = pr.GIORNI_SCADENZA
-    promemoria = [] if errori else trova_scadute(voci, richieste, stato, dt.datetime.now(tz), giorni)
-    da_gestire = sum(1 for v in voci if v.stato == "in_attesa") + len(richieste)
+    promemoria = [] if errori else trova_scadute(voci, stato, dt.datetime.now(tz), giorni)
+    da_gestire = sum(1 for v in voci if v.stato == "in_attesa")
 
     iscrizioni = leggi_iscrizioni(config)
     memoria = stato[CHIAVE_STATO]

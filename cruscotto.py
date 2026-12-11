@@ -2,19 +2,19 @@
 Cruscotto di gestione – Port Grimaud
 ==================================
 
-Unico punto di comando per le prenotazioni dell'agriturismo, pensato per essere semplice e chiaro
+Unico punto di comando per le prenotazioni dell'appartamento, pensato per essere semplice e chiaro
 (testo grande, pochi passaggi, conferma prima di ogni azione che libera delle date).
 Menu in alto:
 
   Oggi               – chi arriva, chi parte, richieste da decidere, stato della sincronizzazione;
-  Richieste          – conferma o rifiuta le richieste dal sito, da agriturismo.it e da YesAlps;
+  Richieste          – conferma o rifiuta le prenotazioni da confermare (quelle Airbnb arrivano già confermate);
   Calendario         – il mese di tutti gli alloggi (solo confermate, un colore per alloggio);
   Camere             – appartamenti e camere, ognuno col suo colore e il suo calendario;
   Nuova prenotazione – inserimento guidato in quattro passi;
   Prenotazioni       – elenco con ricerca e annullamento.
 
-Ogni elenco si scarica in Excel o PDF o si invia su WhatsApp (esporta.py). L'aspetto (stile.py e
-.streamlit/config.toml) riprende colori, logo e caratteri del sito www.alpesdoc.com.
+Ogni elenco si scarica in Excel o PDF o si invia su WhatsApp (esporta.py). L'aspetto è in stile.py, tema.py
+e .streamlit/config.toml (ancora quello di Alpes d'OC, da cui il cruscotto è copiato).
 
 Avvio in locale:      streamlit run cruscotto.py
 Prova senza Google:   CRUSCOTTO_DEMO=1 streamlit run cruscotto.py
@@ -81,8 +81,8 @@ import esporta
 import prenotazioni as pr
 import stile
 import tema
-from sync_calendari import (STATO_CONFERMATA, STATO_IN_ATTESA, STATO_RIFIUTATA, ORIGINE_AGRI, ORIGINE_GOOGLE,
-                            ORIGINE_YESALPS, CalendarioGoogle, carica_config)
+from sync_calendari import (STATO_CONFERMATA, STATO_IN_ATTESA, STATO_RIFIUTATA, ORIGINE_AIRBNB, ORIGINE_GOOGLE,
+                            CalendarioGoogle, carica_config)
 
 st.set_page_config(page_title="Port Grimaud – Gestione", page_icon=str(stile.FAVICON), layout="wide")
 stile.applica()
@@ -160,12 +160,9 @@ def controlla_password() -> None:
 # Collegamento a Google (o ai dati di prova)
 # --------------------------------------------------------------------------- #
 CONFIG_DEMO = {
-    "generale": {"fuso_orario": "Europe/Rome", "calendario_archivio": "demo-archivio"},
-    "yesalps": {"calendario_richieste": "demo-richieste"},
-    "alloggi": [{"nome": n, "google_calendar_id": f"demo-{i}", "yesalps": True}
-                for i, n in enumerate(["Appartamento Regina delle Alpi", "Appartamento Annalisa",
-                                       "Appartamento Isotta", "Appartamento Isabella", "Appartamento Panorama",
-                                       "Camera Anemone", "Camera Rododendro", "Camera Bucaneve"])],
+    "generale": {"fuso_orario": "Europe/Rome", "calendario_archivio": "demo-archivio",
+                 "calendario_richieste": "demo-richieste"},
+    "alloggi": [{"nome": "Appartamento Port Grimaud", "google_calendar_id": "demo-0"}],
 }
 
 
@@ -183,49 +180,30 @@ class GoogleDemo:
         d = lambda n: (oggi + dt.timedelta(days=n)).isoformat()  # noqa: E731
         self.eventi: dict[str, dict] = {}
         self.n = 0
-        # Richieste da confermare: stanno nel calendario delle richieste, con l'alloggio segnato
-        self._ev("demo-richieste", d(29), d(33), "[RICHIESTA] Appartamento Isabella - Mario Rossi", "tentative",
-                 "Richiesta di Prenotazione\nOSPITE\nNome: Mario Rossi\nEmail: mario.rossi@example.com\n"
-                 "Telefono: +39 333 1234567\nDETTAGLI\nOspiti: 3\nPrezzo: €560.00\n\nNote: Cagnolino",
-                 privato={"sync_source": "sito", "sync_stato": STATO_IN_ATTESA,
-                          "sync_alloggio": "Appartamento Isabella", "sync_ricevuta": _momento(2.3)},
-                 creatore="booking-calendar-bot@alpesdoc-sito.iam.gserviceaccount.com")
-        self._ev("demo-richieste", d(5), d(8), "[DA CONFERMARE] agriturismo.it – Prenotazione Bianchi", "tentative",
-                 "Importata automaticamente da agriturismo.it.",
-                 privato={"sync_source": ORIGINE_AGRI, "sync_stato": STATO_IN_ATTESA, "sync_uid": "a1",
-                          "sync_alloggio": "Camera Anemone"}, creato=_momento(9.2))
-        self._ev("demo-richieste", d(12), d(16), "[DA CONFERMARE] YesAlps – Appartamento Isotta - Lisa Müller",
-                 "tentative", "Richiesta di prenotazione da YesAlps\nOSPITE\nNome: Lisa Müller-Schönberger\n"
-                 "Email: lisa.mueller-schoenberger.familienurlaub@ferienwohnung-beispiel.example.de\n"
-                 "Telefono: +49 171 2345678\nDETTAGLI\nOspiti: 4\n\nNote: Arriviamo in serata",
-                 privato={"sync_source": ORIGINE_YESALPS, "sync_stato": STATO_IN_ATTESA, "sync_uid": "Y1",
-                          "sync_res": "Y1", "sync_alloggio": "Appartamento Isotta",
-                          "sync_ricevuta": _momento(0.2)})
-        self._ev("demo-2", d(14), d(18), "Famiglia Ferrero", "confirmed", "Nome: Famiglia Ferrero\nOspiti: 4")
-        self._ev("demo-0", d(1), d(6), "[CONFERMATA] Appartamento Regina delle Alpi - Giulia Conti", "confirmed",
-                 "Nome: Giulia Conti\nEmail: giulia@example.com\nTelefono: 347 555 1234\nOspiti: 2")
-        self._ev("demo-4", d(0), d(3), "[CONFERMATA] Appartamento Panorama - Luca Neri", "confirmed",
-                 "Nome: Luca Neri\nTelefono: 340 111 2222\nOspiti: 4\nPrezzo: 390 €")
-        self._ev("demo-1", d(-3), d(0), "Anna Colombo", "confirmed", "Nome: Anna Colombo\nOspiti: 2")
-        self._ev("demo-1", d(-40), d(-35), "Marco Villa", "confirmed", "Nome: Marco Villa\nOspiti: 3")
-        self._ev("demo-6", d(3), d(5), "Paolo Gallo", "confirmed", "Nome: Paolo Gallo")
-        self._ev("demo-7", d(20), d(27), "[CONFERMATA] Camera Bucaneve - Sara Ricci", "confirmed",
-                 "Nome: Sara Ricci\nOspiti: 2")
-        # Annullate (nell'archivio): una di 2 giorni fa, ancora riattivabile, e una di 40 giorni fa (solo nell'Excel)
-        self._ev("demo-archivio", d(9), d(12), "[ANNULLATA] Camera Rododendro - Elena Marino", "confirmed",
+        casa = "Appartamento Port Grimaud"
+        # Prenotazioni arrivate da Airbnb: già confermate, senza nome né prezzo (Airbnb non li manda)
+        self._ev("demo-0", d(2), d(6), "Airbnb – HMDEMO1234", "confirmed",
+                 "Importata automaticamente da Airbnb.\nCodice prenotazione: HMDEMO1234",
+                 privato={"sync_source": ORIGINE_AIRBNB, "sync_stato": STATO_CONFERMATA, "sync_uid": "a1",
+                          "sync_codice": "HMDEMO1234"}, creato=_momento(12))
+        self._ev("demo-0", d(-6), d(-2), "Airbnb – HMDEMO5678", "confirmed",
+                 "Importata automaticamente da Airbnb.\nCodice prenotazione: HMDEMO5678\nNome: Claire Martin\n"
+                 "Ospiti: 2\nPrezzo: 480 €",
+                 privato={"sync_source": ORIGINE_AIRBNB, "sync_stato": STATO_CONFERMATA, "sync_uid": "a2",
+                          "sync_codice": "HMDEMO5678"}, creato=_momento(30))
+        # Inserite a mano
+        self._ev("demo-0", d(10), d(17), f"[CONFERMATA] {casa} - Famiglia Ferrero", "confirmed",
+                 "Nome: Famiglia Ferrero\nTelefono: 347 555 1234\nOspiti: 4\nPrezzo: 900 €",
+                 privato={"sync_source": "cruscotto", "sync_stato": STATO_CONFERMATA})
+        # Da confermare: nel calendario delle richieste, con l'alloggio segnato
+        self._ev("demo-richieste", d(24), d(28), f"[DA CONFERMARE] {casa} - Mario Rossi", "tentative",
+                 "Nome: Mario Rossi\nEmail: mario.rossi@example.com\nTelefono: +39 333 1234567\nOspiti: 3",
+                 privato={"sync_source": "cruscotto", "sync_stato": STATO_IN_ATTESA, "sync_alloggio": casa,
+                          "sync_ricevuta": _momento(2.3)})
+        # Annullata (nell'archivio), ancora riattivabile
+        self._ev("demo-archivio", d(19), d(22), f"[ANNULLATA] {casa} - Elena Marino", "confirmed",
                  "Nome: Elena Marino\nTelefono: 348 222 3333\nOspiti: 2",
-                 privato={"sync_stato": STATO_RIFIUTATA, "sync_alloggio": "Camera Rododendro",
-                          "sync_chiusa_il": _momento(2)})
-        self._ev("demo-archivio", d(30), d(34), "[ANNULLATA] Appartamento Annalisa - Davide Russo", "confirmed",
-                 "Nome: Davide Russo\nOspiti: 4",
-                 privato={"sync_stato": STATO_RIFIUTATA, "sync_alloggio": "Appartamento Annalisa",
-                          "sync_chiusa_il": _momento(40)})
-        self._ev("demo-richieste", d(21), d(24), "[DA ASSEGNARE] YesAlps - Famiglia Weber", "tentative",
-                 "Richiesta di disponibilità da YesAlps (alloggio non indicato)\nRiferimento YesAlps: 6518772\n"
-                 "OSPITE\nNome: Famiglia Weber\nEmail: weber@example.com\nDETTAGLI\nOspiti: 16\n\n"
-                 "Note: Due famiglie con un cane", privato={"sync_source": ORIGINE_YESALPS, "sync_stato": STATO_IN_ATTESA,
-                                                            "sync_uid": "6518772", "sync_res": "6518772"},
-                 creato=_momento(1.1))
+                 privato={"sync_stato": STATO_RIFIUTATA, "sync_alloggio": casa, "sync_chiusa_il": _momento(2)})
 
     def _ev(self, cal, inizio, fine, titolo, stato, descrizione="", privato=None, creatore="morinesio@example.com",
             creato=None):
@@ -281,15 +259,15 @@ def avvia_sincronizzazione(config: dict) -> str:
     if DEMO:
         return "Modalità prova: nessuna sincronizzazione reale."
     if not (repo and token):
-        return "Il sito e i portali si aggiornano da soli entro pochi minuti."
+        return "Airbnb si aggiorna da solo entro pochi minuti."
     try:
         r = requests.post(f"https://api.github.com/repos/{repo}/actions/workflows/sync.yml/dispatches",
                           headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
                           json={"ref": config.get("cruscotto", {}).get("branch", "main")}, timeout=15)
         r.raise_for_status()
-        return "Il sito e i portali si stanno aggiornando: ci vuole qualche minuto."
+        return "Airbnb si sta aggiornando: ci vuole qualche minuto."
     except requests.RequestException:
-        return "Il sito e i portali si aggiorneranno da soli al prossimo giro automatico."
+        return "Airbnb si aggiornerà da solo al prossimo giro automatico."
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -318,8 +296,8 @@ def ultima_sincronizzazione(repo: str) -> dict | None:
 # Dati della pagina
 # --------------------------------------------------------------------------- #
 @st.cache_data(ttl=120, show_spinner="Leggo i calendari…")
-def leggi_calendari(_google, _config: dict, oggi: dt.date, fuso: str) -> tuple[list, list, list]:
-    """(prenotazioni, richieste YesAlps da assegnare, problemi). Prenotazioni da un anno fa in avanti."""
+def leggi_calendari(_google, _config: dict, oggi: dt.date, fuso: str) -> tuple[list, list]:
+    """(prenotazioni, problemi). Prenotazioni da un anno fa in avanti."""
     tz = ZoneInfo(fuso)
     mesi = int(_config.get("generale", {}).get("mesi_avanti", 18))
     da, a = oggi - dt.timedelta(days=366), oggi + dt.timedelta(days=31 * mesi)
@@ -329,13 +307,8 @@ def leggi_calendari(_google, _config: dict, oggi: dt.date, fuso: str) -> tuple[l
         voci += pr.archiviate(_google, _config, da, a, tz)
     except Exception as errore:  # noqa: BLE001
         problemi.append(("avviso", f"Archivio delle prenotazioni rifiutate non leggibile ({errore})"))
-    try:
-        richieste = [r for r in pr.richieste_da_assegnare(_google, _config, oggi - UN_GIORNO, a, tz) if r.fine > oggi]
-    except Exception as errore:  # noqa: BLE001
-        richieste = []
-        problemi.append(("errore", f"Richieste YesAlps non leggibili ({errore})"))
     voci.sort(key=lambda v: (v.inizio, v.alloggio))
-    return voci, richieste, problemi
+    return voci, problemi
 
 
 @dataclass
@@ -345,7 +318,6 @@ class Contesto:
     tz: ZoneInfo = field(default_factory=lambda: ZoneInfo("Europe/Rome"))
     oggi: dt.date = field(default_factory=dt.date.today)
     voci: list = field(default_factory=list)
-    richieste: list = field(default_factory=list)
     problemi: list = field(default_factory=list)
     errore: str = ""
 
@@ -364,7 +336,7 @@ class Contesto:
 
     @property
     def da_decidere(self) -> int:
-        return len(self.in_attesa) + len(self.richieste)
+        return len(self.in_attesa)
 
     @property
     def adesso(self) -> dt.datetime:
@@ -373,7 +345,7 @@ class Contesto:
     @property
     def scadute(self) -> list[pr.Voce]:
         """Richieste senza risposta da più di GIORNI_SCADENZA giorni."""
-        return [v for v in self.in_attesa + self.richieste if v.scaduta(self.adesso)]
+        return [v for v in self.in_attesa if v.scaduta(self.adesso)]
 
 
 CTX = Contesto()
@@ -389,10 +361,10 @@ def prepara() -> Contesto:
     tz = ZoneInfo(fuso)
     oggi = dt.datetime.now(tz).date()
     try:
-        voci, richieste, problemi = leggi_calendari(google, config, oggi, fuso)
+        voci, problemi = leggi_calendari(google, config, oggi, fuso)
     except Exception as errore:  # noqa: BLE001
         return Contesto(config, google, tz, oggi, errore=f"Non riesco a leggere i calendari ({errore}).")
-    return Contesto(config, google, tz, oggi, voci, richieste, problemi)
+    return Contesto(config, google, tz, oggi, voci, problemi)
 
 
 def dati_pronti() -> bool:
@@ -408,8 +380,8 @@ def dati_pronti() -> bool:
 # --------------------------------------------------------------------------- #
 # Testi e pezzi comuni
 # --------------------------------------------------------------------------- #
-PROVENIENZA = {"sito": "Sito web", ORIGINE_AGRI: "agriturismo.it", ORIGINE_YESALPS: "YesAlps",
-               pr.ORIGINE_CRUSCOTTO: "Inserita da te", ORIGINE_GOOGLE: "Google Calendar"}
+PROVENIENZA = {"sito": "Sito web", ORIGINE_AIRBNB: "Airbnb", pr.ORIGINE_CRUSCOTTO: "Inserita da te",
+               ORIGINE_GOOGLE: "Google Calendar"}
 TIPO_STATO = {STATO_CONFERMATA: "confermata", STATO_IN_ATTESA: "attesa", STATO_RIFIUTATA: "rifiutata"}
 COLONNE = ["Alloggio", "Ospite", "Arrivo", "Partenza", "Notti", "Ospiti", "Stato", "Provenienza", "Telefono",
            "Email", "Prezzo", "Note", "Annullata il"]
@@ -465,9 +437,8 @@ def ospiti_testo(v: pr.Voce) -> str:
 
 
 # Provenienza ben riconoscibile: un'icona e un colore del sito per ogni canale (niente semaforo: è uno stato)
-ORIGINI = {"sito": ("Sito alpesdoc.com", "language", "o-sito"),
-           ORIGINE_YESALPS: ("YesAlps", "landscape", "o-yesalps"),
-           ORIGINE_AGRI: ("agriturismo.it", "agriculture", "o-agri"),
+ORIGINI = {"sito": ("Sito web", "language", "o-sito"),
+           ORIGINE_AIRBNB: ("Airbnb", "cottage", "o-airbnb"),
            pr.ORIGINE_CRUSCOTTO: ("Inserita da te", "edit_note", "o-mano"),
            ORIGINE_GOOGLE: ("Google Calendar", "calendar_month", "o-mano")}
 
@@ -520,7 +491,7 @@ def scheda_html(v: pr.Voce, etichette: str = "", con_alloggio: bool = True) -> s
         contatti.append(f'<a href="{e(tel)}">{stile.icona("call")}<span>{e(v.telefono)}</span></a>')
     elif v.telefono:
         contatti.append(f'<span>{stile.icona("call")}<span>{e(v.telefono)}</span></span>')
-    if v.email:     # stesso collegamento del pulsante Scrivi (email dalla casella di alpesdoc.com)
+    if v.email:     # stesso collegamento del pulsante Scrivi (email dalla casella della struttura)
         scrivi = pr.link_scrivi(v, programma=posta()[0])
         nuova_scheda = ' target="_blank" rel="noopener"' if scrivi.startswith("http") else ""
         contatti.append(f'<a href="{e(scrivi)}"{nuova_scheda}>{stile.icona("mail")}<span>{e(v.email)}</span></a>')
@@ -566,7 +537,7 @@ def richieste_concorrenti(v: pr.Voce) -> list[pr.Voce]:
 
 
 def posta() -> tuple[str, str]:
-    """(programma, casella) per le email agli ospiti: Outlook con la casella di alpesdoc.com, se non
+    """(programma, casella) per le email agli ospiti: Outlook con la casella della struttura, se non
     configurato diversamente in [cruscotto] email_programma / email_mittente."""
     impostazioni = (CTX.config or {}).get("cruscotto", {})
     return (impostazioni.get("email_programma", "outlook"),
@@ -579,7 +550,7 @@ def aiuto_posta() -> str:
         return f"Si apre Outlook: l'email parte da {casella} (se chiede di entrare, usa questa casella)."
     if programma == "outlook":
         return ("Si apre Outlook: l'email parte dalla casella con cui sei entrato "
-                "(usa quella dell'agriturismo, @alpesdoc.com).")
+                "(usa quella della struttura).")
     return "Si apre il programma di posta di questo dispositivo."
 
 
@@ -670,13 +641,10 @@ def mostra_avviso() -> None:
                                               help=aiuto_posta())
         link = CTX.config.get("cruscotto", {})
         origine = voce.origine if voce is not None else ""
-        if origine == ORIGINE_AGRI:
-            st.info("Rispondi all'ospite anche su **agriturismo.it**: il portale non accetta conferme da "
-                    "programmi esterni." + (f" [Apri agriturismo.it]({link['link_agriturismo_it']})"
-                                           if link.get("link_agriturismo_it") else ""))
-        elif origine == ORIGINE_YESALPS:
-            st.info("Rispondi all'ospite anche su **YesAlps**." +
-                    (f" [Apri YesAlps]({link['link_yesalps']})" if link.get("link_yesalps") else ""))
+        if origine == ORIGINE_AIRBNB:
+            st.info("È una prenotazione **Airbnb**: annullamenti e cambi di date vanno fatti anche su Airbnb, "
+                    "il cruscotto non può scrivere su Airbnb." + (f" [Apri Airbnb]({link['link_airbnb']})"
+                                                                 if link.get("link_airbnb") else ""))
 
 
 def notifiche_iniziali() -> None:
@@ -684,8 +652,6 @@ def notifiche_iniziali() -> None:
     if st.session_state.get("notifiche_mostrate") or CTX.errore:
         return
     st.session_state["notifiche_mostrate"] = True
-    if n := len(CTX.richieste):
-        st.toast(f"{n} richiest{'a' if n == 1 else 'e'} YesAlps da assegnare a un alloggio", icon=":material/inbox:")
     if n := len(CTX.in_attesa):
         st.toast(f"{n} prenotazion{'e' if n == 1 else 'i'} da confermare", icon=":material/notifications:")
     if n := len(CTX.scadute):
@@ -703,10 +669,10 @@ def stato_sincronizzazione() -> None:
     ora = sync["quando"].astimezone(CTX.tz)
     quando = f"{'oggi' if ora.date() == CTX.oggi else f'il {ora:%d/%m}'} alle {ora:%H:%M}"
     if sync["esito"] != "success":
-        st.error(f"L'ultimo aggiornamento del sito e dei portali ({quando}) non è riuscito. "
+        st.error(f"L'ultimo aggiornamento dei calendari ({quando}) non è riuscito. "
                  f"[Vedi i dettagli]({sync['url']})")
     elif dt.datetime.now(dt.timezone.utc) - sync["quando"] > dt.timedelta(hours=3):
-        st.warning(f"Il sito e i portali non si aggiornano da {quando}: da più di 3 ore.")
+        st.warning(f"I calendari non si aggiornano da {quando}: da più di 3 ore.")
     else:
         st.caption(f":material/check: Sito e portali aggiornati {quando}.")
 
@@ -715,7 +681,7 @@ def stato_sincronizzazione() -> None:
 # Schede delle prenotazioni e finestre di conferma
 # --------------------------------------------------------------------------- #
 def contatta(v: pr.Voce, chiave: str) -> None:
-    """Pulsanti Chiama e Scrivi (email da Outlook con la casella di alpesdoc.com)."""
+    """Pulsanti Chiama e Scrivi (email da Outlook con la casella della struttura)."""
     chiama = pr.link_chiama(v.telefono)
     programma, _ = posta()
     scrivi = pr.link_scrivi(v, programma=programma)
@@ -756,7 +722,7 @@ def conferma_richiesta(v: pr.Voce, forza: bool = False) -> None:
         return True
 
     if prova(pr.conferma, CTX.google, v, CTX.config, prima=controlli):
-        fatto(f"Prenotazione confermata: {riassunto(v)}. Da adesso le date sono chiuse sul sito e sui portali.",
+        fatto(f"Prenotazione confermata: {riassunto(v)}. Da adesso le date sono chiuse anche su Airbnb.",
               v, True)
 
 
@@ -816,7 +782,7 @@ def dialogo_conferma(v: pr.Voce, occupanti: list[pr.Voce]) -> None:
 def dialogo_modifica(v: pr.Voce) -> None:
     """Date, alloggio e dati dell'ospite, per quando qualcosa cambia dopo (es. accordi presi in chat)."""
     k = v.evento["id"]
-    dal_portale = v.origine == ORIGINE_AGRI      # date e alloggio li decide agriturismo.it
+    dal_portale = v.origine == ORIGINE_AIRBNB    # date e alloggio li decide Airbnb
     nomi = [a["nome"] for a in CTX.alloggi]
     alloggio = st.selectbox("Alloggio", nomi, index=nomi.index(v.alloggio) if v.alloggio in nomi else 0,
                             key=f"mod-alloggio-{k}", disabled=dal_portale)
@@ -827,8 +793,8 @@ def dialogo_modifica(v: pr.Voce) -> None:
     partenza = arrivo + dt.timedelta(days=int(quante))
     st.markdown(f'<div class="sc-dettaglio">Riparte {stile.data_lunga(partenza)}</div>', unsafe_allow_html=True)
     if dal_portale:
-        st.caption("Date e alloggio di questa prenotazione li decide agriturismo.it: se cambiano, cambiali sul "
-                   "portale e qui si aggiornano da soli.")
+        st.caption("Date e alloggio di questa prenotazione li decide Airbnb: se cambiano, cambiali su Airbnb "
+                   "e qui si aggiornano da soli.")
     nome = st.text_input("Nome e cognome", v.ospite, key=f"mod-nome-{k}")
     persone_prima = int(v.ospiti) if v.ospiti.strip().isdigit() else None
     with st.container(horizontal=True, wrap=False, key=f"azioni-mod-chi-{k}", vertical_alignment="bottom"):
@@ -897,7 +863,7 @@ def dialogo_rifiuta(v: pr.Voce) -> None:
 @st.dialog("Annullare la prenotazione?")
 def dialogo_annulla(v: pr.Voce) -> None:
     riepilogo_dialogo(v)
-    st.markdown("La prenotazione verrà annullata e le date torneranno **libere** sul sito e sui portali.")
+    st.markdown("La prenotazione verrà annullata e le date torneranno **libere** anche su Airbnb.")
     if pulsanti_dialogo("Sì, annulla", "No, tienila"):
         if prova(pr.rifiuta, CTX.google, v, annullata=True, archivio=pr.calendario_archivio(CTX.config),
                  prima=lambda: invariata(v)):
@@ -912,69 +878,12 @@ def dialogo_riattiva(v: pr.Voce) -> None:
                  + "; ".join(f"{o.ospite} {stile.data_breve(o.inizio)} → {stile.data_breve(o.fine)}" for o in occupanti)
                  + "). Puoi inserirla di nuovo con «Nuova prenotazione» in un altro alloggio.")
         return
-    st.markdown("La prenotazione torna **confermata** e le date si **richiudono** sul sito e sui portali.")
+    st.markdown("La prenotazione torna **confermata** e le date si **richiudono** anche su Airbnb.")
     if pulsanti_dialogo("Sì, riattiva", "No, indietro", verde=True):
         if prova(pr.riattiva, CTX.google, v, CTX.config,
                  prima=lambda: invariata(v) and not occupanti_confermati(v)):
-            fatto(f"Prenotazione riattivata: {riassunto(v)}. Le date sono di nuovo chiuse sul sito e sui portali.",
+            fatto(f"Prenotazione riattivata: {riassunto(v)}. Le date sono di nuovo chiuse anche su Airbnb.",
                   v, True)
-
-
-@st.dialog("Scartare la richiesta?")
-def dialogo_scarta(r: pr.Voce) -> None:
-    riepilogo_dialogo(r, "Richiesta YesAlps senza alloggio")
-    st.markdown("La richiesta esce dall'elenco e non blocca nessuna data.")
-    if pulsanti_dialogo("Sì, scarta", "No, indietro"):
-        if prova(pr.scarta, CTX.google, r, prima=lambda: invariata(r)):
-            per_messaggio = dataclasses.replace(r, alloggio="Port Grimaud", origine=ORIGINE_YESALPS)
-            fatto(f"Richiesta scartata: {r.ospite}, {stile.data_breve(r.inizio)} → {stile.data_breve(r.fine)}.",
-                  per_messaggio, False)
-
-
-def scheda_da_assegnare(r: pr.Voce) -> None:
-    """Richiesta YesAlps senza alloggio: si sceglie in una finestra a quali alloggi assegnarla."""
-    k = r.evento["id"]
-    with st.container(key=f"card-yes-{k}"):
-        st.markdown(scheda_html(r, stile.etichetta("Da assegnare", "attesa"), con_alloggio=False),
-                    unsafe_allow_html=True)
-        contatta(r, f"yes-{k}")
-        with st.container(horizontal=True, wrap=False, key=f"azioni-yes-{k}"):
-            if st.button("Scegli l'alloggio", key=f"scegli-{k}", icon=":material/bed:", type="primary",
-                         width="stretch"):
-                dialogo_assegna(r)
-            if st.button("Scarta", key=f"cancella-scarta-{k}", icon=":material/delete:", width="stretch"):
-                dialogo_scarta(r)
-
-
-@st.dialog("A quali alloggi la assegni?")
-def dialogo_assegna(r: pr.Voce) -> None:
-    k = r.evento["id"]
-    riepilogo_dialogo(r, "Richiesta YesAlps senza alloggio")
-    nomi = [a["nome"] for a in CTX.alloggi]
-    occupati = {n: occupato(n, r.inizio, r.fine) for n in nomi}
-    scelti = st.pills("Alloggi", nomi, selection_mode="multi", key=f"all-{k}", label_visibility="collapsed",
-                      format_func=lambda n: (OCCUPATO if occupati[n] else LIBERO) + nome_breve(n))
-    st.caption(LEGENDA_LIBERO)
-    presi = [n for n in scelti if occupati[n]]
-    forza = False
-    if presi:
-        st.warning("Già occupati in queste date: " + "; ".join(
-            f"{nome_breve(n)} ({', '.join(o.ospite for o in occupati[n])})" for n in presi))
-        forza = st.checkbox("Assegna lo stesso", key=f"forza-{k}")
-    stato = st.segmented_control("Come la segno?", ["Da confermare", "Confermata"], default="Da confermare",
-                                 key=f"stato-{k}")
-    st.caption("Da confermare: le date restano libere finché non confermi. Confermata: le date si chiudono subito.")
-    if st.button("Assegna", key=f"blocca-{k}", icon=":material/bed:", type="primary", width="stretch",
-                 disabled=not scelti or (bool(presi) and not forza)):
-        confermata = stato == "Confermata"
-        alloggi = [a for a in CTX.alloggi if a["nome"] in scelti]
-        if prova(pr.assegna, CTX.google, r, alloggi, confermata, prima=lambda: invariata(r) and (
-                not confermata or bool(presi) or ancora_libero(scelti, r.inizio, r.fine))):
-            per_messaggio = dataclasses.replace(r, alloggio=", ".join(scelti), origine=ORIGINE_YESALPS)
-            fatto(f"Richiesta di {r.ospite} assegnata: {', '.join(nome_breve(n) for n in scelti)}, "
-                  f"{stile.data_breve(r.inizio)} → {stile.data_breve(r.fine)} "
-                  f"({'confermata: date chiuse' if confermata else 'da confermare'}).",
-                  per_messaggio, True if confermata else None)
 
 
 # --------------------------------------------------------------------------- #
@@ -1041,14 +950,15 @@ def ordina(voci: list[pr.Voce], ordine: str) -> list[pr.Voce]:
 
 
 def vista_da_gestire() -> None:
-    attesa, richieste = CTX.in_attesa, CTX.richieste
+    attesa = CTX.in_attesa
     ordine = "recenti"
-    if not attesa and not richieste:
+    if not attesa:
         with st.container(key="card-vuoto"):
-            st.markdown("### :material/task_alt: Tutto in ordine\nNessuna richiesta da decidere. Quando ne arriva "
-                        "una dal sito, da agriturismo.it o da YesAlps la trovi qui.")
+            st.markdown("### :material/task_alt: Tutto in ordine\nNessuna prenotazione da confermare. Le "
+                        "prenotazioni Airbnb arrivano già confermate; qui trovi quelle che inserisci «da "
+                        "confermare».")
     else:
-        st.html(stile.info("Finché non confermi, le date restano <b>libere</b> sul sito e sui portali. Arrivata "
+        st.html(stile.info("Finché non confermi, le date restano <b>libere</b> anche su Airbnb. Arrivata "
                            "la caparra, premi <b>Conferma</b>: le date si chiudono ovunque.", "lock_open"))
         if scadute := CTX.scadute:
             n = len(scadute)
@@ -1060,11 +970,6 @@ def vista_da_gestire() -> None:
                                       width="stretch") or "recenti"
     for v in ordina(attesa, ordine):
         scheda(v, "decidi", "attesa")
-    if richieste:
-        st.subheader("Da assegnare a un alloggio")
-        st.caption("Chi ha scritto da YesAlps non ha scelto l'alloggio. Finché non lo scegli, nessuna data è bloccata.")
-        for r in ordina(richieste, ordine):
-            scheda_da_assegnare(r)
     riepilogo_oggi()
 
 
@@ -1317,7 +1222,7 @@ def modulo_nuova(prefisso: str, arrivo_iniziale: dt.date) -> None:
         stato = st.segmented_control("Stato", ["Confermata", "Da confermare"], default="Confermata",
                                      key=k("stato"), label_visibility="collapsed", width="stretch")
         confermata = stato != "Da confermare"
-        st.caption("Confermata: le date si chiudono subito ovunque (Google, sito, agriturismo.it, YesAlps). "
+        st.caption("Confermata: le date si chiudono subito ovunque (Google e, entro pochi minuti, Airbnb). "
                    "Da confermare: le date restano libere finché non la confermi (la trovi in «Da gestire»).")
 
     mancano = [x for x, ok in (("l'alloggio (punto 2)", scelto), ("il nome dell'ospite (punto 3)", nome.strip()))
@@ -1629,14 +1534,14 @@ def vista_tutte() -> None:
 
 
 def scarica_contatti() -> None:
-    """Rubrica in Excel di tutti quelli che hanno scritto per prenotare (anche rifiutate e da assegnare),
+    """Rubrica in Excel di tutti quelli che hanno scritto per prenotare (anche rifiutate),
     indipendente dai filtri: nome, cognome, città, cellulare, email e la loro ultima richiesta."""
-    righe = pr.contatti(CTX.voci, CTX.richieste)
+    righe = pr.contatti(CTX.voci)
     with st.container(key="card-contatti"):
         st.markdown("**Contatti degli ospiti**")
         st.caption(f"{len(righe)} person{'a' if len(righe) == 1 else 'e'} che hanno chiesto di prenotare "
                    "nell'ultimo anno: nome, cognome, città, cellulare ed email in un file Excel. "
-                   "La città non la indicano né il sito né YesAlps.")
+                   "La città non la indica nessun portale.")
         if not righe:
             return
         tabella = pd.DataFrame(righe)
@@ -1656,7 +1561,7 @@ def scarica_contatti() -> None:
 # Libero / occupato negli elenchi degli alloggi: icone a tinta unica, niente pallini colorati
 LIBERO, OCCUPATO = ":material/check: ", ":material/block: "
 LEGENDA_LIBERO = ":material/check: libero in queste date · :material/block: già occupato"
-NOME_PREDEFINITO = "Paolo"      # chi usa il cruscotto; si cambia con [cruscotto] nome = "..."
+NOME_PREDEFINITO = ""           # chi usa il cruscotto; si mette con [cruscotto] nome = "..."
 
 
 @dataclass
@@ -1691,7 +1596,7 @@ def pagina_home() -> None:
     tz = CTX.tz or ZoneInfo("Europe/Rome")
     adesso = dt.datetime.now(tz)
     nome = ((CTX.config or {}).get("cruscotto", {}).get("nome") or NOME_PREDEFINITO).strip()
-    stile.fascia(f"<em>Benvenuto, {e(nome)}!</em>", sotto=stile.data_lunga(adesso.date(), anno=False).capitalize(),
+    stile.fascia(f"<em>Benvenuto, {e(nome)}!</em>" if nome else "<em>Benvenuto!</em>", sotto=stile.data_lunga(adesso.date(), anno=False).capitalize(),
                  logo=True)
     if CTX.errore:
         st.error(CTX.errore + " Riprova tra qualche minuto.")
