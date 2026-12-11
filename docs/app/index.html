@@ -128,7 +128,7 @@ const CRUSCOTTO = location.hostname === "localhost" && parametriProva.get("crusc
   ? parametriProva.get("cruscotto") : "https://alpesdoc-prenotazioni.streamlit.app/";
 // Chiave pubblica delle notifiche (la privata è solo nei segreti della sincronizzazione).
 const CHIAVE_PUBBLICA = "BNZd_Yc8qjU9QU6R4cQmZu6a7kJRMtCby-Y2v1uYBbEPt7MAZ_EoPfS0luVAZZsdK3m6IFzIopF8q1wK24axNyo";
-const PAGINE = { home: "", prenotazioni: "prenotazioni", contrassegni: "contrassegni", nuova: "nuova" };
+const PAGINE = { home: "", prenotazioni: "prenotazioni", nuova: "nuova" };
 const RICHIEDI_DOPO = 7 * 24 * 3600 * 1000;   // dopo "Non ora" lo richiedo tra una settimana
 
 const parametri = new URLSearchParams(location.search);

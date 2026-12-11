@@ -208,13 +208,13 @@ def chiave_privata(config: dict) -> str:
 
 
 def leggi_iscrizioni(config: dict) -> list[dict]:
-    import contrassegni
+    import archivio
 
-    id_drive = os.environ.get("NOTIFICHE_DRIVE_ID") or config.get("contrassegni", {}).get("drive_id")
+    id_drive = os.environ.get("NOTIFICHE_DRIVE_ID") or archivio.id_drive(config)
     if not id_drive:
-        log.warning("Notifiche: manca l'id del file su Drive (NOTIFICHE_DRIVE_ID o [contrassegni] drive_id).")
+        log.warning("Notifiche: manca l'id del file su Drive (NOTIFICHE_DRIVE_ID o [dati] drive_id).")
         return []
-    dati = contrassegni.ArchivioDrive(id_drive, config.get("generale", {}).get("credenziali_google")).carica()
+    dati = archivio.ArchivioDrive(id_drive, config.get("generale", {}).get("credenziali_google")).carica()
     return list(dati.get(CHIAVE_DATI, {}).get("iscrizioni", []))
 
 

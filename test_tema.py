@@ -20,7 +20,7 @@ class TestTema(unittest.TestCase):
         self.assertIn(tema.FONT_TESTO, config["font"])
 
     def test_nessun_colore_scritto_a_mano(self):
-        for nome in ("stile.py", "esporta.py", "cruscotto.py", "vista_contrassegni.py"):
+        for nome in ("stile.py", "esporta.py", "cruscotto.py"):
             testo = (CARTELLA / nome).read_text(encoding="utf-8")
             self.assertEqual(re.findall(r"#[0-9A-Fa-f]{6}\b", testo), [], f"colori scritti a mano in {nome}")
 

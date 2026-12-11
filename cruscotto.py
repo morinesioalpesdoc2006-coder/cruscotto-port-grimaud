@@ -11,8 +11,7 @@ Menu in alto:
   Calendario         – il mese di tutti gli alloggi (solo confermate, un colore per alloggio);
   Camere             – appartamenti e camere, ognuno col suo colore e il suo calendario;
   Nuova prenotazione – inserimento guidato in quattro passi;
-  Prenotazioni       – elenco con ricerca e annullamento;
-  Contrassegni       – registri alcol, bottiglie e contrassegni (vista_contrassegni.py).
+  Prenotazioni       – elenco con ricerca e annullamento.
 
 Ogni elenco si scarica in Excel o PDF o si invia su WhatsApp (esporta.py). L'aspetto (stile.py e
 .streamlit/config.toml) riprende colori, logo e caratteri del sito www.alpesdoc.com.
@@ -44,8 +43,8 @@ import streamlit as st
 # vecchia degli altri file del progetto (4/12/2026: "module 'stile' has no attribute 'periodo'" e CSS vecchio).
 # Per questo, prima di usarli, ricarico ogni modulo del progetto il cui file è cambiato da quando l'ho visto
 # l'ultima volta (la prima volta lo ricarico comunque: non so se quello in memoria è aggiornato).
-MODULI_PROGETTO = ("tema", "stile", "esporta", "rete_google", "sync_calendari", "prenotazioni", "contrassegni",
-                   "moduli", "vista_contrassegni", "notifiche", "accesso", "assistente")
+MODULI_PROGETTO = ("tema", "stile", "esporta", "rete_google", "sync_calendari", "prenotazioni", "archivio",
+                   "notifiche", "accesso", "assistente")
 
 
 @st.cache_resource
@@ -1652,23 +1651,6 @@ def scarica_contatti() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Pagina: Contrassegni
-# --------------------------------------------------------------------------- #
-def pagina_contrassegni() -> None:
-    import vista_contrassegni
-    indietro(PAGINE["home"], "Home")
-    stile.fascia("Contrassegni", "contrassegni")
-    if CTX.config is None and not DEMO:     # senza configurazione non so dove sono i dati: meglio non scrivere
-        st.error(CTX.errore or "Configurazione mancante.")
-        return
-    config = CTX.config or {}
-    vista_contrassegni.mostra(config.get("contrassegni", {}).get("drive_id") or None,
-                              config.get("generale", {}).get("credenziali_google"),
-                              config.get("contrassegni", {}).get("copia_excel") or None)
-
-
-# --------------------------------------------------------------------------- #
-# --------------------------------------------------------------------------- #
 # Struttura dell'app: le sezioni
 # --------------------------------------------------------------------------- #
 # Libero / occupato negli elenchi degli alloggi: icone a tinta unica, niente pallini colorati
@@ -1692,18 +1674,6 @@ class Sezione:
 SEZIONI: list[Sezione] = []
 
 
-def stato_contrassegni() -> tuple[str, str] | None:
-    if CTX.config is None and not DEMO:
-        return None
-    import vista_contrassegni
-    config = CTX.config or {}
-    n = vista_contrassegni.da_verificare(config.get("contrassegni", {}).get("drive_id") or None,
-                                         config.get("generale", {}).get("credenziali_google"))
-    if n is None:
-        return None
-    return (f"{n} da verificare", "attesa") if n else ("Tutto in regola", "ok")
-
-
 def sezioni() -> list[Sezione]:
     n, k = CTX.da_decidere, len(CTX.scadute)
     if CTX.errore:
@@ -1712,11 +1682,8 @@ def sezioni() -> list[Sezione]:
         stato_pren = [(f"{n} da confermare", "attesa")] + ([(f"{k} in ritardo", "scaduta")] if k else [])
     else:
         stato_pren = [("Niente da decidere", "ok")]
-    contrassegni = stato_contrassegni()
     return [
         Sezione("prenotazioni", "Prenotazioni", ":material/calendar_month:", PAGINE["prenotazioni"], stato_pren),
-        Sezione("contrassegni", "Contrassegni", ":material/liquor:", PAGINE["contrassegni"],
-                [contrassegni] if contrassegni else []),
     ]
 
 
@@ -1892,21 +1859,18 @@ def registra_iscrizione() -> None:
     if not testo:
         return
     del st.query_params["iscrizione"]
-    import contrassegni
+    import archivio
     import notifiche
-    config = CTX.config or {}
-    id_drive = config.get("contrassegni", {}).get("drive_id")
     if CTX.config is None and not DEMO:
         return
     try:
         iscrizione = notifiche.leggi_iscrizione(testo)
-        archivio = (contrassegni.ArchivioDrive(id_drive, config.get("generale", {}).get("credenziali_google"))
-                    if id_drive else contrassegni.Archivio())
-        with contrassegni.SCRITTURA:      # un salvataggio alla volta sul file dei dati (più persone insieme)
-            dati = archivio.carica()
+        dove = archivio.apri(CTX.config or {})
+        with archivio.SCRITTURA:          # un salvataggio alla volta sul file dei dati (più persone insieme)
+            dati = dove.carica()
             nuova = notifiche.aggiungi_iscrizione(dati, iscrizione, dt.datetime.now().isoformat(timespec="minutes"))
             if nuova:
-                archivio.salva(dati)
+                dove.salva(dati)
         if nuova:
             st.toast(f"Notifiche attivate su {questo_dispositivo()}. Il primo avviso arriva entro una ventina "
                      "di minuti.", icon=":material/notifications_active:")
@@ -1946,8 +1910,6 @@ def main() -> None:
                              url_path="prenotazioni"),
         nuova=st.Page(pagina_nuova, title="Nuova prenotazione", icon=":material/add:", url_path="nuova"),
         assistente=st.Page(pagina_assistente, title="Assistente", icon=":material/mic:", url_path="assistente"),
-        contrassegni=st.Page(pagina_contrassegni, title="Contrassegni", icon=":material/liquor:",
-                             url_path="contrassegni"),
     )
     pagina = st.navigation(list(PAGINE.values()), position="hidden")
     if pagina is not PAGINE["prenotazioni"]:     # uscendo dalle Prenotazioni, Camere riparte dall'elenco

@@ -74,9 +74,7 @@ yesalps_codice_camera = ""      # solo se YesAlps gestisce le singole camere (In
 # yesalps_codice_categoria = ""
 # yesalps_codice_camera = ""
 
-[contrassegni]
-# File su Google Drive con i dati dei Contrassegni (vuoto = file locale dati/contrassegni.json).
+[dati]
+# File JSON su Google Drive con i dati del cruscotto (oggi le iscrizioni dei telefoni alle notifiche),
+# condiviso come editor con il service account. Vuoto = file locale dati/cruscotto.json (solo prove).
 drive_id = ""
-# Copia Excel dei registri, riscritta a ogni salvataggio e a ogni apertura dei Contrassegni (solo sul PC;
-# percorso relativo alla cartella del programma). Vuoto = nessuna copia.
-copia_excel = ""
