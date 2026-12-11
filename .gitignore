@@ -1,0 +1,10 @@
+/config.toml
+*.json
+!stato/*.json
+__pycache__/
+.streamlit/secrets.toml
+.venv/
+dati/
+CLAUDE.md
+.claude/
+segreti_streamlit_cloud.toml

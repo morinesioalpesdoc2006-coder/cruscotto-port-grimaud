@@ -1,0 +1,9 @@
+google-api-python-client>=2.100
+google-auth>=2.23
+requests>=2.31
+streamlit>=1.68
+pandas>=2.0
+openpyxl>=3.1
+reportlab>=4.0
+python-docx>=1.1
+pywebpush>=2.0

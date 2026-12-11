@@ -1,0 +1,25 @@
+# Aspetto del cruscotto. I valori sono quelli di tema.py (l'unico posto dove si decidono colori e font):
+# se cambi un colore lì, cambialo anche qui (test_tema.py controlla che coincidano).
+[theme]
+base = "light"
+primaryColor = "#593F28"                 # prenotazioni
+backgroundColor = "#F6F2EA"              # crema
+secondaryBackgroundColor = "#FAF8F5"     # crema_chiara
+textColor = "#3A2516"                    # marrone
+linkColor = "#593F28"                    # prenotazioni
+borderColor = "#E4E0D8"                  # pietra
+showWidgetBorder = true
+baseFontSize = 18
+baseRadius = "0.8rem"
+buttonRadius = "0.8rem"
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap, system-ui, sans-serif"
+headingFont = "Playfair Display:https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap, Georgia, serif"
+headingFontWeights = 700
+redColor = "#A61B1B"                     # rosso (semaforo)
+greenColor = "#3B7A2A"                   # verde (semaforo)
+yellowColor = "#E8A317"                  # ambra (semaforo)
+blueColor = "#5E5142"                    # terra: i riquadri informativi restano nei toni del sito
+dataframeHeaderBackgroundColor = "#E4E0D8"   # pietra
+
+[client]
+toolbarMode = "minimal"

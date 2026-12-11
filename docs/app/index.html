@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alpes d'OC – Gestione</title>
+<meta name="theme-color" content="#3A2516">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Alpes d'OC">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root { --crema: #F6F2EA; --marrone: #3A2516; --legno: #593F28; --testo2: #5E5142; --bordo: #E4E0D8;
+    --rosso: #A61B1B; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--crema); color: var(--marrone);
+    font-family: Geist, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #cruscotto { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: var(--crema); }
+  .schermata { min-height: 100%; box-sizing: border-box; display: none; flex-direction: column; align-items: center;
+    justify-content: center; gap: 18px; padding: 32px 24px calc(32px + env(safe-area-inset-bottom)); text-align: center; }
+  .schermata.attiva { display: flex; }
+  .schermata img { width: 96px; height: 96px; border-radius: 50%; }
+  h1 { margin: 0; font-family: "Playfair Display", Georgia, serif; font-size: 30px; }
+  h2 { margin: 0; font-family: "Playfair Display", Georgia, serif; font-size: 25px; }
+  p { margin: 0; font-size: 18px; line-height: 1.45; max-width: 26em; }
+  .piccolo { font-size: 15px; color: var(--testo2); }
+  button { font: 600 18px Geist, system-ui, sans-serif; border-radius: 14px; padding: 15px 20px; width: 100%;
+    max-width: 340px; cursor: pointer; }
+  .primario { border: 0; background: var(--legno); color: #fff; }
+  .secondario { border: 2px solid var(--legno); background: #fff; color: var(--legno); }
+  .testuale { border: 0; background: none; color: var(--legno); width: auto; padding: 10px 16px;
+    text-decoration: underline; text-underline-offset: 4px; }
+  .con-icona { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+  .viso { width: 26px; height: 26px; flex-shrink: 0; }
+  .errore { color: var(--rosso); font-size: 16px; font-weight: 600; }
+  ol { text-align: left; font-size: 17px; line-height: 1.5; margin: 0; padding-left: 1.4em; max-width: 24em; }
+  .ico { font-family: system-ui; display: inline-block; border: 1.5px solid currentColor; border-radius: 4px;
+    padding: 0 5px; font-size: 14px; }
+  #attesa { color: var(--testo2); }
+  #blocco img { width: 112px; height: 112px; }
+  #blocco h1 + .piccolo { margin-top: -10px; font-size: 17px; }
+  #blocco .con-icona { margin-top: 18px; }
+  /* Proposta di entrare con il viso: un foglio che sale dal basso, sopra il cruscotto */
+  .foglio { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center;
+    background: rgba(58, 37, 22, 0.45); }
+  .foglio-corpo { box-sizing: border-box; width: 100%; max-width: 480px; display: flex; flex-direction: column;
+    align-items: center; gap: 14px; text-align: center; background: var(--crema); border-radius: 22px 22px 0 0;
+    padding: 28px 24px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); }
+  .foglio-corpo .viso { width: 48px; height: 48px; color: var(--legno); }
+  #avviso { position: fixed; z-index: 11; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%);
+    box-sizing: border-box; max-width: calc(100% - 40px); background: var(--marrone); color: #fff; border-radius: 14px;
+    padding: 12px 18px; font-size: 16px; font-weight: 600; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
+</style>
+</head>
+<body>
+
+<section id="blocco" class="schermata" aria-labelledby="t-blocco">
+  <img src="icona-192.png" alt="">
+  <h1 id="t-blocco">Alpes d'OC</h1>
+  <p class="piccolo">Cruscotto di gestione</p>
+  <button class="primario con-icona" id="sblocca">
+    <svg class="viso" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/>
+      <path d="M8.5 8.5v1.5M15.5 8.5v1.5M12 8.5v4.5h-1M9 16.2c1.7 1.4 4.3 1.4 6 0"/>
+    </svg>
+    <span data-viso="Accedi con %">Accedi con Face ID</span>
+  </button>
+  <p id="blocco-errore" class="errore" role="alert" hidden></p>
+  <button class="testuale" id="usa-password">Entra con la password</button>
+</section>
+
+<section id="benvenuto" class="schermata" aria-labelledby="t-benvenuto">
+  <img src="icona-192.png" alt="">
+  <h1 id="t-benvenuto">Alpes d'OC</h1>
+  <p data-pc="Vuoi un avviso sul computer quando arriva una nuova prenotazione o una richiesta da confermare?">Vuoi
+    un avviso sul telefono quando arriva una nuova prenotazione o una richiesta da confermare?</p>
+  <button class="primario" id="attiva">Attiva le notifiche</button>
+  <button class="secondario" id="non-ora">Non ora</button>
+  <p class="piccolo" data-pc="Puoi cambiare idea quando vuoi dalle impostazioni del browser.">Puoi cambiare idea
+    quando vuoi dalle impostazioni del telefono.</p>
+</section>
+
+<section id="installa" class="schermata" aria-labelledby="t-installa">
+  <img src="icona-192.png" alt="">
+  <h1 id="t-installa">Installa l'app</h1>
+  <p>Per ricevere le notifiche su iPhone, aggiungi prima l'app alla schermata Home:</p>
+  <ol>
+    <li>apri questa pagina con <strong>Safari</strong>;</li>
+    <li>tocca il pulsante <strong>Condividi</strong> <span class="ico" aria-hidden="true">↑</span> in basso;</li>
+    <li>scegli <strong>Aggiungi alla schermata Home</strong>;</li>
+    <li>apri l'app dall'icona <strong>Alpes d'OC</strong>.</li>
+  </ol>
+  <button class="secondario" id="continua">Apri il cruscotto senza notifiche</button>
+</section>
+
+<section id="attesa" class="schermata" aria-live="polite"><p>Apro il cruscotto…</p></section>
+
+<iframe id="cruscotto" title="Cruscotto di gestione" allow="clipboard-write; microphone"></iframe>
+
+<div id="proposta" class="foglio" hidden>
+  <div class="foglio-corpo" role="dialog" aria-modal="true" aria-labelledby="t-proposta">
+    <svg class="viso" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/>
+      <path d="M8.5 8.5v1.5M15.5 8.5v1.5M12 8.5v4.5h-1M9 16.2c1.7 1.4 4.3 1.4 6 0"/>
+    </svg>
+    <h2 id="t-proposta" data-viso="Entrare con %?">Entrare con Face ID?</h2>
+    <p data-pc="La prossima volta il computer ti riconosce da solo: niente password da scrivere.">La prossima
+      volta il telefono ti riconosce da solo: niente password da scrivere.</p>
+    <p id="proposta-errore" class="errore" role="alert" hidden></p>
+    <button class="primario" id="usa-viso" data-viso="Usa %">Usa Face ID</button>
+    <button class="secondario" id="viso-non-ora">Non ora</button>
+  </div>
+</div>
+
+<div id="avviso" role="status" hidden></div>
+
+<script>
+"use strict";
+const parametriProva = new URLSearchParams(location.search);
+// Solo per le prove sul computer (localhost) si può indicare un altro cruscotto.
+const CRUSCOTTO = location.hostname === "localhost" && parametriProva.get("cruscotto")
+  ? parametriProva.get("cruscotto") : "https://alpesdoc-prenotazioni.streamlit.app/";
+// Chiave pubblica delle notifiche (la privata è solo nei segreti della sincronizzazione).
+const CHIAVE_PUBBLICA = "BNZd_Yc8qjU9QU6R4cQmZu6a7kJRMtCby-Y2v1uYBbEPt7MAZ_EoPfS0luVAZZsdK3m6IFzIopF8q1wK24axNyo";
+const PAGINE = { home: "", prenotazioni: "prenotazioni", contrassegni: "contrassegni", nuova: "nuova" };
+const RICHIEDI_DOPO = 7 * 24 * 3600 * 1000;   // dopo "Non ora" lo richiedo tra una settimana
+
+const parametri = new URLSearchParams(location.search);
+const pagina = PAGINE[parametri.get("apri")] !== undefined ? parametri.get("apri") : "home";
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const android = /android/i.test(navigator.userAgent);
+const SU_TELEFONO = ios || android;
+const installata = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const supporta = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+// Come si chiama il riconoscimento su questo dispositivo.
+const NOME_VISO = ios ? "Face ID" : android ? "impronta o volto"
+  : /windows/i.test(navigator.userAgent) ? "Windows Hello"
+  : /macintosh/i.test(navigator.userAgent) ? "Touch ID" : "impronta o volto";
+// Sul telefono, dopo 2 minuti in sottofondo il cruscotto ha già chiuso la sessione (il telefono taglia il
+// collegamento e il server la tiene 2 minuti): al ritorno si riparte da capo, passando dal blocco. Sul
+// computer il collegamento resta su, quindi si richiude solo dopo 15 minuti lontano dall'app.
+const BLOCCA_DOPO = (SU_TELEFONO ? 2 : 15) * 60 * 1000;
+
+let usaGettone = true;          // false se dal blocco si sceglie di entrare con la password
+let cruscottoAperto = false;
+let prossimaPagina = pagina;    // la prima volta quella dell'indirizzo (?apri=…), poi la Home
+let paginaRichiesta = null;     // pagina chiesta toccando una notifica con l'app già aperta
+let nascostaDa = 0;
+let risolviSblocco = null;      // il blocco aspetta il riconoscimento
+let tentativo = null;           // riconoscimento in corso, per poterlo annullare
+let riaprendo = false;
+let propostaFatta = false;
+let timerAvviso = 0;
+
+if (!SU_TELEFONO) document.querySelectorAll("[data-pc]").forEach((el) => (el.textContent = el.dataset.pc));
+document.querySelectorAll("[data-viso]").forEach((el) => (el.textContent = el.dataset.viso.replace("%", NOME_VISO)));
+
+function mostra(id) {
+  document.querySelectorAll(".schermata").forEach((s) => s.classList.toggle("attiva", s.id === id));
+}
+
+function apriCruscotto(iscrizione) {
+  const scelta = paginaRichiesta || prossimaPagina;
+  paginaRichiesta = null;
+  prossimaPagina = "home";
+  let indirizzo = CRUSCOTTO + PAGINE[scelta] + "?embed=true&app=1";
+  if (!SU_TELEFONO) indirizzo += "&pc=1";   // il cruscotto scrive "questo computer" invece di "questo telefono"
+  const gettone = usaGettone && localStorage.getItem("ricordami");
+  if (gettone) indirizzo += "&ricordami=" + encodeURIComponent(gettone);
+  if (iscrizione) indirizzo += "&iscrizione=" + iscrizione;
+  const cornice = document.getElementById("cruscotto");
+  cornice.src = indirizzo;
+  cornice.style.display = "block";
+  cruscottoAperto = true;
+  mostra(null);
+}
+
+function avvisa(testo) {
+  const avviso = document.getElementById("avviso");
+  avviso.textContent = testo;
+  avviso.hidden = false;
+  clearTimeout(timerAvviso);
+  timerAvviso = setTimeout(() => (avviso.hidden = true), 4000);
+}
+
+function daBase64url(testo) {
+  const b = atob((testo + "=".repeat((4 - (testo.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+function byteABase64url(byte) {
+  let s = "";
+  new Uint8Array(byte).forEach((b) => (s += String.fromCharCode(b)));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function aBase64url(testo) {
+  return byteABase64url(new TextEncoder().encode(testo));
+}
+
+function dispositivo() {
+  let id = localStorage.getItem("dispositivo");
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, "").slice(0, 16);
+    localStorage.setItem("dispositivo", id);
+  }
+  return id;
+}
+
+function nomeDispositivo() {
+  const ua = navigator.userAgent;
+  if (/iphone/i.test(ua)) return "iPhone";
+  if (/ipad/i.test(ua) || ios) return "iPad";
+  if (/android/i.test(ua)) return "Android";
+  return "Computer";
+}
+
+// ---- Entrare con il viso (Face ID) o con l'impronta ----
+// Sul telefono c'è una "passkey" che fa da chiave: l'app usa il gettone "Ricordami" solo dopo che il
+// telefono ha riconosciuto chi lo tiene in mano. Al server non arriva niente: è un lucchetto sull'app.
+
+function bloccoAttivo() {
+  return Boolean(localStorage.getItem("faceid") && localStorage.getItem("ricordami"));
+}
+
+function sfida() {
+  return crypto.getRandomValues(new Uint8Array(32));
+}
+
+function riconosci(segnale) {
+  return navigator.credentials.get({
+    signal: segnale,
+    publicKey: {
+      challenge: sfida(),
+      allowCredentials: [{ type: "public-key", id: daBase64url(localStorage.getItem("faceid")), transports: ["internal"] }],
+      userVerification: "required",
+      timeout: 60000,
+    },
+  }).then((risposta) => {
+    // Bit "utente verificato": il telefono ha riconosciuto davvero il viso (o l'impronta, o il codice).
+    const dati = new Uint8Array(risposta.response.authenticatorData);
+    if (dati.length < 33 || !(dati[32] & 0x04)) throw new Error("riconoscimento non confermato");
+  });
+}
+
+function chiediSblocco() {
+  document.getElementById("blocco-errore").hidden = true;
+  mostra("blocco");
+  return new Promise((risolvi) => {
+    risolviSblocco = risolvi;
+    sblocca(false);   // primo tentativo da solo (Safari ne concede uno senza tocco); se no resta il pulsante
+  });
+}
+
+function fineSblocco(sbloccato) {
+  if (!risolviSblocco) return;
+  const risolvi = risolviSblocco;
+  risolviSblocco = null;
+  if (tentativo) tentativo.abort();
+  tentativo = null;
+  mostra("attesa");
+  risolvi(sbloccato);
+}
+
+function sblocca(daTocco) {
+  if (!risolviSblocco) return;
+  if (tentativo) tentativo.abort();   // un tentativo rimasto appeso: riparto da questo tocco
+  const mio = new AbortController();
+  tentativo = mio;
+  riconosci(mio.signal).then(() => {
+    if (tentativo === mio) fineSblocco(true);
+  }).catch((errore) => {
+    if (tentativo !== mio) return;    // superato da un tentativo più recente
+    tentativo = null;
+    console.warn("Riconoscimento non riuscito:", errore);
+    if (daTocco) {
+      const avviso = document.getElementById("blocco-errore");
+      avviso.textContent = "Riconoscimento non riuscito. Riprova, oppure entra con la password.";
+      avviso.hidden = false;
+    }
+  });
+}
+
+// Dopo il primo accesso "ricordato" propongo di entrare con il viso, se il dispositivo sa riconoscere chi lo
+// usa (Face ID, impronta, Windows Hello, Touch ID).
+async function proponiViso() {
+  if (propostaFatta || localStorage.getItem("faceid") || !window.PublicKeyCredential) return;
+  if (Date.now() - Number(localStorage.getItem("faceid-non-ora") || 0) < RICHIEDI_DOPO) return;
+  try {
+    if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) return;
+  } catch (errore) {
+    return;
+  }
+  if (propostaFatta || !cruscottoAperto) return;
+  propostaFatta = true;
+  document.getElementById("proposta-errore").hidden = true;
+  document.getElementById("proposta").hidden = false;
+}
+
+function chiudiProposta() {
+  document.getElementById("proposta").hidden = true;
+}
+
+function attivaViso() {
+  const errore = document.getElementById("proposta-errore");
+  errore.hidden = true;
+  const nome = "Alpes d'OC (" + nomeDispositivo() + ")";
+  navigator.credentials.create({
+    publicKey: {
+      challenge: sfida(),
+      rp: { name: "Alpes d'OC" },
+      // Sempre lo stesso utente per questo telefono: riattivando, la passkey nuova sostituisce la vecchia.
+      user: { id: new TextEncoder().encode("alpesdoc-" + dispositivo()), name: nome, displayName: nome },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required" },
+      attestation: "none",
+      timeout: 60000,
+    },
+  }).then((credenziale) => {
+    localStorage.setItem("faceid", byteABase64url(credenziale.rawId));
+    localStorage.removeItem("faceid-non-ora");
+    chiudiProposta();
+    avvisa("Fatto: la prossima volta entri con " + NOME_VISO + ".");
+  }).catch((e) => {
+    console.warn("Passkey non creata:", e);
+    errore.textContent = "Non è stato possibile attivare " + NOME_VISO + ". Riprova, oppure tocca Non ora.";
+    errore.hidden = false;
+  });
+}
+
+function assenteDaTroppo() {
+  return nascostaDa > 0 && Date.now() - nascostaDa > BLOCCA_DOPO;
+}
+
+// Ritorno all'app dopo un po' (o notifica toccata ad app aperta): riapro il cruscotto da capo,
+// chiedendo il viso solo se l'app è rimasta in sottofondo più di 2 minuti.
+async function riapri(bloccare) {
+  if (riaprendo) return;
+  riaprendo = true;
+  chiudiProposta();
+  const cornice = document.getElementById("cruscotto");
+  cornice.style.display = "none";
+  cornice.src = "about:blank";
+  cruscottoAperto = false;
+  // Senza blocco resta la scelta di prima: chi era alla password ci torna (riaprire non apre la porta).
+  if (bloccare && bloccoAttivo()) usaGettone = await chiediSblocco();
+  riaprendo = false;
+  apriCruscotto();
+}
+
+async function iscrizioneCodificata() {
+  const registrazione = await navigator.serviceWorker.ready;
+  let iscr = await registrazione.pushManager.getSubscription();
+  if (!iscr) {
+    iscr = await registrazione.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: daBase64url(CHIAVE_PUBBLICA),
+    });
+  }
+  const j = iscr.toJSON();
+  return aBase64url(JSON.stringify({ e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth,
+                                     d: dispositivo(), n: nomeDispositivo() }));
+}
+
+async function apriConNotifiche() {
+  try {
+    apriCruscotto(await iscrizioneCodificata());
+  } catch (errore) {
+    console.warn("Notifiche non attivate:", errore);
+    apriCruscotto();
+  }
+}
+
+async function avvia() {
+  if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+  if (bloccoAttivo()) usaGettone = await chiediSblocco();
+  if (!supporta) {
+    if (ios && !installata && !sessionStorage.getItem("senza-notifiche")) return mostra("installa");
+    return apriCruscotto();
+  }
+  try {
+    await navigator.serviceWorker.register("sw.js");
+  } catch (errore) {
+    console.warn("Service worker non registrato:", errore);
+    return apriCruscotto();
+  }
+  if (Notification.permission === "granted") return apriConNotifiche();
+  const rifiutato = Number(localStorage.getItem("non-ora") || 0);
+  if (Notification.permission === "default" && Date.now() - rifiutato > RICHIEDI_DOPO) return mostra("benvenuto");
+  apriCruscotto();
+}
+
+// "Ricordami su questo telefono": il cruscotto (e solo lui) consegna o ritira il gettone d'accesso.
+window.addEventListener("message", (evento) => {
+  if (evento.origin !== new URL(CRUSCOTTO).origin || !evento.data) return;
+  if (evento.data.tipo === "alpesdoc-ricordami" && typeof evento.data.gettone === "string") {
+    localStorage.setItem("ricordami", evento.data.gettone);
+    usaGettone = true;   // il cruscotto lo consegna solo dopo un accesso riuscito
+    proponiViso();
+  } else if (evento.data.tipo === "alpesdoc-esci") {
+    // "Esci e non ricordarmi": dimentico il gettone e, con lui, l'accesso con il viso.
+    localStorage.removeItem("ricordami");
+    localStorage.removeItem("faceid");
+  }
+});
+
+// Notifica toccata con l'app già aperta: il service worker dice quale pagina mostrare.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (evento) => {
+    const dati = evento.data || {};
+    if (dati.tipo !== "alpesdoc-apri" || PAGINE[dati.pagina] === undefined) return;
+    paginaRichiesta = dati.pagina;
+    if (cruscottoAperto && localStorage.getItem("ricordami")) riapri(assenteDaTroppo());
+  });
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    nascostaDa = Date.now();
+    return;
+  }
+  const daRiaprire = assenteDaTroppo();
+  nascostaDa = 0;
+  if (cruscottoAperto && daRiaprire && localStorage.getItem("ricordami")) riapri(true);
+});
+
+document.getElementById("sblocca").addEventListener("click", () => sblocca(true));
+document.getElementById("usa-password").addEventListener("click", () => fineSblocco(false));
+document.getElementById("usa-viso").addEventListener("click", attivaViso);
+document.getElementById("viso-non-ora").addEventListener("click", () => {
+  localStorage.setItem("faceid-non-ora", String(Date.now()));
+  chiudiProposta();
+});
+document.getElementById("attiva").addEventListener("click", () => {
+  mostra("attesa");
+  // Su iPhone la richiesta deve partire subito dal tocco del pulsante.
+  Notification.requestPermission().then((esito) => {
+    if (esito === "granted") apriConNotifiche();
+    else apriCruscotto();
+  });
+});
+document.getElementById("non-ora").addEventListener("click", () => {
+  localStorage.setItem("non-ora", String(Date.now()));
+  apriCruscotto();
+});
+document.getElementById("continua").addEventListener("click", () => {
+  sessionStorage.setItem("senza-notifiche", "1");
+  apriCruscotto();
+});
+
+avvia();
+</script>
+</body>
+</html>

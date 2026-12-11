@@ -1,0 +1,62 @@
+name: Sincronizza calendari
+
+on:
+  # Avvio automatico SOSPESO finché la nuova struttura non ha i suoi segreti (SYNC_CONFIG ecc.).
+  # Per riattivarlo togliere il cancelletto dalle due righe sotto.
+  # schedule:
+  #   - cron: "*/20 * * * *"   # ogni 20 minuti
+  workflow_dispatch:          # pulsante "Run workflow" per lanciarlo a mano
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-calendari
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      # Sempre l'ultima versione di main, non quella del momento in cui il giro è stato messo in coda:
+      # se due giri partono insieme (avvio ogni 15 minuti + orario di GitHub) il secondo aspetta il primo
+      # (concurrency) e poi riparte dal suo stato/stato.json, senza conflitti al salvataggio.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Sincronizza
+        env:
+          SYNC_CONFIG: ${{ secrets.SYNC_CONFIG }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YESALPS_USER: ${{ secrets.YESALPS_USER }}
+          YESALPS_PASSWORD: ${{ secrets.YESALPS_PASSWORD }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          NOTIFICHE_DRIVE_ID: ${{ secrets.NOTIFICHE_DRIVE_ID }}
+        run: python sync_calendari.py
+
+      - name: Salva feed e stato
+        if: always()
+        run: |
+          git config user.name "sync-calendari"
+          git config user.email "sync-calendari@users.noreply.github.com"
+          git add docs stato
+          git diff --cached --quiet && exit 0
+          git commit -m "Aggiornamento calendari"
+          # Se nel frattempo è arrivato un altro commit (es. una modifica al programma), lo si
+          # recupera e si riprova: i file docs/ e stato/ li scrive solo questo workflow.
+          for tentativo in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          exit 1
