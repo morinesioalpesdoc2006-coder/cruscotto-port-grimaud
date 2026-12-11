@@ -1,4 +1,4 @@
-# Prenotazioni Alpes d'OC – cruscotto e sincronizzazione
+# Cruscotto Port Grimaud – prenotazioni e sincronizzazione
 
 Gestisci tutte le prenotazioni da **un solo posto: il cruscotto** (`cruscotto.py`, si apre nel browser,
 anche dal telefono). Dietro le quinte Google Calendar fa da archivio e lo script di sincronizzazione

@@ -1,5 +1,5 @@
 """
-"Ricordami su questo telefono" – Alpes d'OC.
+"Ricordami su questo telefono" – Port Grimaud.
 
 Dopo la password, il cruscotto aperto dall'app installabile (docs/app) consegna all'app un gettone firmato;
 l'app lo conserva sul telefono e lo ripresenta alle aperture successive, così la password non serve più.

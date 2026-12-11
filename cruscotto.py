@@ -1,5 +1,5 @@
 """
-Cruscotto di gestione – Alpes d'OC
+Cruscotto di gestione – Port Grimaud
 ==================================
 
 Unico punto di comando per le prenotazioni dell'agriturismo, pensato per essere semplice e chiaro
@@ -85,7 +85,7 @@ import tema
 from sync_calendari import (STATO_CONFERMATA, STATO_IN_ATTESA, STATO_RIFIUTATA, ORIGINE_AGRI, ORIGINE_GOOGLE,
                             ORIGINE_YESALPS, CalendarioGoogle, carica_config)
 
-st.set_page_config(page_title="Alpes d'OC – Gestione", page_icon=str(stile.FAVICON), layout="wide")
+st.set_page_config(page_title="Port Grimaud – Gestione", page_icon=str(stile.FAVICON), layout="wide")
 stile.applica()
 
 DEMO = os.environ.get("CRUSCOTTO_DEMO") == "1"
@@ -139,7 +139,7 @@ def controlla_password() -> None:
     _, centro, _ = st.columns([1, 1.3, 1])
     with centro:
         st.markdown(f'<div class="centrato">{stile.logo_html(120)}</div>', unsafe_allow_html=True)
-        st.markdown('<h1 class="centrato">Alpes d\'OC</h1>'
+        st.markdown('<h1 class="centrato">Port Grimaud</h1>'
                     '<p class="centrato">Cruscotto di gestione</p>', unsafe_allow_html=True)
         if not attesa:
             st.error("Password del cruscotto non impostata (CRUSCOTTO_PASSWORD).")
@@ -927,7 +927,7 @@ def dialogo_scarta(r: pr.Voce) -> None:
     st.markdown("La richiesta esce dall'elenco e non blocca nessuna data.")
     if pulsanti_dialogo("Sì, scarta", "No, indietro"):
         if prova(pr.scarta, CTX.google, r, prima=lambda: invariata(r)):
-            per_messaggio = dataclasses.replace(r, alloggio="Alpes d'OC", origine=ORIGINE_YESALPS)
+            per_messaggio = dataclasses.replace(r, alloggio="Port Grimaud", origine=ORIGINE_YESALPS)
             fatto(f"Richiesta scartata: {r.ospite}, {stile.data_breve(r.inizio)} → {stile.data_breve(r.fine)}.",
                   per_messaggio, False)
 
@@ -1623,7 +1623,7 @@ def vista_tutte() -> None:
     sottotitolo = " - ".join(x for x in (quali, alloggio, "comprese le passate" if passate else "da oggi in poi",
                                          f"ricerca: {cerca.strip()}" if testo else "") if x)
     tabella = tabella_prenotazioni(tutte_scelte)        # nell'Excel anche le annullate di più di un mese fa
-    esporta.barra("Prenotazioni Alpes d'OC", [("Prenotazioni", tabella)], sottotitolo=sottotitolo, chiave="elenco",
+    esporta.barra("Prenotazioni Port Grimaud", [("Prenotazioni", tabella)], sottotitolo=sottotitolo, chiave="elenco",
                   tabelle_whatsapp=[("Prenotazioni", tabella[["Ospite", "Alloggio", "Arrivo", "Partenza", "Notti", "Ospiti",
                                                               "Stato", "Telefono"]])])
     scarica_contatti()
